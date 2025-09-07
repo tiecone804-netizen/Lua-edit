@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full bg-slate-900">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roblox Lua Editor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #E2E8F0;
+            line-height: 1.6;
+        }
+        .editor-container {
+            display: flex;
+            height: calc(100vh - 4rem);
+            flex-direction: column;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .code-area {
+            flex-grow: 1;
+            display: flex;
+            overflow: hidden;
+            background-color: #1E293B;
+            border-radius: 12px;
+        }
+        .sidebar {
+            flex-shrink: 0;
+            width: 280px;
+            background-color: #111827;
+            padding: 1rem;
+            overflow-y: auto;
+            border-right: 2px solid #334155;
+            transition: transform 0.3s ease-in-out;
+        }
+        .sidebar.hidden {
+            transform: translateX(-100%);
+        }
+        .main-content {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .editor {
+            flex-grow: 1;
+            padding: 1rem;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 16px;
+            color: #E2E8F0;
+            background-color: #1E293B;
+            resize: none;
+            outline: none;
+            border: none;
+        }
+        .output-panel {
+            background-color: #0F172A;
+            height: 150px;
+            padding: 1rem;
+            border-top: 2px solid #334155;
+            overflow-y: auto;
+            border-radius: 0 0 12px 12px;
+        }
+        .suggestion-box {
+            position: absolute;
+            z-index: 100;
+            background-color: #2D3A4F;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 0.5rem 0;
+        }
+        .suggestion-item {
+            padding: 0.25rem 1rem;
+            cursor: pointer;
+        }
+        .suggestion-item:hover {
+            background-color: #475569;
+        }
+        .active-suggestion {
+            background-color: #475569;
+        }
+        .menu-item {
+            cursor: pointer;
+            padding: 0.5rem;
+            border-radius: 6px;
+            transition: background-color 0.2s;
+        }
+        .menu-item:hover {
+            background-color: #334155;
+        }
+        .collapsible-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        .collapsible-content.expanded {
+            max-height: 1000px; /* Large enough to accommodate content */
+        }
+        .panel-header {
+            cursor: pointer;
+        }
+        .icon {
+            display: inline-block;
+            transition: transform 0.3s;
+        }
+        .expanded .icon {
+            transform: rotate(90deg);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200">
+
+<div class="p-4 flex items-center justify-between">
+    <h1 class="text-2xl font-bold text-sky-400">Roblox Lua Editor (เบต้า)</h1>
+    <div class="flex items-center space-x-2">
+        <button id="runButton" class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-2 px-4 rounded-lg shadow-lg transition-all duration-200">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block -mt-1 mr-1" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+            </svg>
+            รันโค้ด
+        </button>
+        <button id="sidebarToggle" class="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-4 rounded-lg shadow-lg transition-all duration-200 md:hidden">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM3 15a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" />
+            </svg>
+        </button>
+    </div>
+</div>
+
+<div class="p-4 pt-0 h-full">
+    <div class="editor-container">
+        <div class="code-area">
+            <!-- Sidebar for Tutorials and Reference -->
+            <div id="sidebar" class="sidebar md:block">
+                <h2 class="text-lg font-bold text-slate-100 mb-4">เมนูบทเรียน</h2>
+                <div class="space-y-4 text-sm">
+                    <!-- Basic Tutorial -->
+                    <div class="border border-slate-700 rounded-lg overflow-hidden">
+                        <div class="flex items-center justify-between p-3 panel-header cursor-pointer text-slate-300 hover:bg-slate-800 transition-colors" onclick="toggleCollapse('basic')">
+                            <span class="font-medium">บทที่ 1: พื้นฐานการเขียนโค้ด</span>
+                            <svg class="h-5 w-5 icon transform transition-transform" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" /></svg>
+                        </div>
+                        <div id="basic" class="collapsible-content bg-slate-800">
+                            <ul class="py-2 px-4 space-y-1">
+                                <li class="menu-item" onclick="loadTutorial('hello_world')">Hello, World!</li>
+                                <li class="menu-item" onclick="loadTutorial('variables')">ตัวแปร (Variables)</li>
+                                <li class="menu-item" onclick="loadTutorial('functions')">ฟังก์ชัน (Functions)</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- UI Tutorial -->
+                    <div class="border border-slate-700 rounded-lg overflow-hidden">
+                        <div class="flex items-center justify-between p-3 panel-header cursor-pointer text-slate-300 hover:bg-slate-800 transition-colors" onclick="toggleCollapse('ui')">
+                            <span class="font-medium">บทที่ 2: การสร้าง UI และปุ่ม</span>
+                            <svg class="h-5 w-5 icon transform transition-transform" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" /></svg>
+                        </div>
+                        <div id="ui" class="collapsible-content bg-slate-800">
+                            <ul class="py-2 px-4 space-y-1">
+                                <li class="menu-item" onclick="loadTutorial('ui_basics')">UI เบื้องต้น</li>
+                                <li class="menu-item" onclick="loadTutorial('buttons')">สร้างปุ่มกด</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Reference Section -->
+                    <div class="border border-slate-700 rounded-lg overflow-hidden">
+                        <div class="flex items-center justify-between p-3 panel-header cursor-pointer text-slate-300 hover:bg-slate-800 transition-colors" onclick="toggleCollapse('reference')">
+                            <span class="font-medium">คลังคำสั่ง (Reference)</span>
+                            <svg class="h-5 w-5 icon transform transition-transform" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" /></svg>
+                        </div>
+                        <div id="reference" class="collapsible-content bg-slate-800">
+                            <ul class="py-2 px-4 space-y-1">
+                                <li class="menu-item" onclick="loadReference('all_commands')">คำสั่งทั้งหมด</li>
+                                <li class="menu-item" onclick="loadReference('properties')">Properties ที่สำคัญ</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Editor and Output -->
+            <div class="main-content">
+                <div class="relative flex-grow h-full">
+                    <textarea id="codeEditor" class="editor w-full h-full p-4 text-sm leading-6" placeholder="เริ่มเขียนโค้ด Roblox Lua ของคุณที่นี่..."></textarea>
+                    <div id="suggestionBox" class="suggestion-box hidden"></div>
+                </div>
+                <div id="outputPanel" class="output-panel text-xs text-green-400 font-mono">
+                    <p class="text-slate-400">เอาต์พุต:</p>
+                    <p>รันโค้ดเพื่อดูผลลัพธ์</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const codeEditor = document.getElementById('codeEditor');
+    const outputPanel = document.getElementById('outputPanel');
+    const runButton = document.getElementById('runButton');
+    const suggestionBox = document.getElementById('suggestionBox');
+    const sidebar = document.getElementById('sidebar');
+    const sidebarToggle = document.getElementById('sidebarToggle');
+
+    // Mappings for tutorials and references
+    const tutorials = {
+        'hello_world': {
+            title: "Hello, World! คำสั่งแรก",
+            code: `print("Hello, Roblox!")`,
+            explanation: `
+                <h3 class="font-bold text-lg text-white">การอธิบาย:</h3>
+                <p>คำสั่ง <code>print()</code> ใช้สำหรับแสดงข้อความในหน้าต่าง Output ของ Roblox Studio เป็นคำสั่งพื้นฐานที่ใช้ในการทดสอบโค้ด</p>
+            `
+        },
+        'variables': {
+            title: "ตัวแปร (Variables)",
+            code: `
+local myName = "John"
+local myAge = 25
+local isAlive = true
+
+print(myName)
+print(myAge)
+print(isAlive)
+            `,
+            explanation: `
+                <h3 class="font-bold text-lg text-white">การอธิบาย:</h3>
+                <p>ตัวแปรคือที่เก็บข้อมูลชั่วคราวในโค้ด</p>
+                <ul>
+                    <li><code>local</code>: ใช้ประกาศตัวแปรในขอบเขต (scope) ที่จำกัด</li>
+                    <li><code>myName</code>: ตัวแปรประเภทสตริง (String) เก็บข้อความ</li>
+                    <li><code>myAge</code>: ตัวแปรประเภทตัวเลข (Number)</li>
+                    <li><code>isAlive</code>: ตัวแปรประเภท boolean (true/false)</li>
+                </ul>
+            `
+        },
+        'functions': {
+            title: "ฟังก์ชัน (Functions)",
+            code: `
+-- การสร้างฟังก์ชัน
+local function sayHello()
+    print("สวัสดีจากฟังก์ชัน!")
+end
+
+-- การเรียกใช้ฟังก์ชัน
+sayHello()
+            `,
+            explanation: `
+                <h3 class="font-bold text-lg text-white">การอธิบาย:</h3>
+                <p>ฟังก์ชันคือกลุ่มคำสั่งที่รวมกันเพื่อทำงานอย่างใดอย่างหนึ่ง ทำให้โค้ดเป็นระเบียบและนำกลับมาใช้ใหม่ได้ง่าย</p>
+                <ul>
+                    <li><code>local function...end</code>: คือการสร้างฟังก์ชัน</li>
+                    <li><code>sayHello()</code>: คือการเรียกใช้ฟังก์ชัน</li>
+                </ul>
+            `
+        },
+        'ui_basics': {
+            title: "การสร้าง UI เบื้องต้น",
+            code: `
+local playerGui = game.Players.LocalPlayer.PlayerGui
+
+-- สร้าง UI หลัก
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MyScreenGui"
+screenGui.Parent = playerGui
+
+-- สร้าง Frame ใน ScreenGui
+local myFrame = Instance.new("Frame")
+myFrame.Size = UDim2.new(0.5, 0, 0.5, 0)
+myFrame.Position = UDim2.new(0.25, 0, 0.25, 0)
+myFrame.BackgroundColor3 = Color3.new(1, 0, 0) -- สีแดง
+myFrame.Parent = screenGui
+            `,
+            explanation: `
+                <h3 class="font-bold text-lg text-white">การอธิบาย:</h3>
+                <p>การสร้าง UI ใน Roblox จำเป็นต้องใช้ <code>Instance.new()</code> เพื่อสร้างวัตถุใหม่ เช่น <code>ScreenGui</code> และ <code>Frame</code></p>
+                <ul>
+                    <li><code>ScreenGui</code>: เป็นคอนเทนเนอร์หลักสำหรับ UI ของผู้เล่น</li>
+                    <li><code>Frame</code>: เป็นกรอบสี่เหลี่ยมที่ใช้จัดระเบียบองค์ประกอบ UI อื่นๆ</li>
+                    <li>การใช้ <code>.Parent</code> เพื่อกำหนดว่าวัตถุนี้จะอยู่ภายใต้วัตถุใด</li>
+                </ul>
+            `
+        },
+        'buttons': {
+            title: "การสร้างปุ่มกด",
+            code: `
+local screenGui = game.StarterGui.MyScreenGui
+local myButton = Instance.new("TextButton")
+myButton.Size = UDim2.new(0.2, 0, 0.1, 0)
+myButton.Text = "Click Me!"
+myButton.Parent = screenGui
+
+-- ฟังก์ชันที่ทำงานเมื่อปุ่มถูกกด
+myButton.Activated:Connect(function()
+    print("ปุ่มถูกกดแล้ว!")
+    -- ใส่คำสั่งที่คุณต้องการให้ทำงานที่นี่
+end)
+            `,
+            explanation: `
+                <h3 class="font-bold text-lg text-white">การอธิบาย:</h3>
+                <p>ปุ่ม <code>TextButton</code> ใช้สำหรับให้ผู้เล่นโต้ตอบกับ UI</p>
+                <ul>
+                    <li><code>myButton.Activated</code>: คือเหตุการณ์ (Event) ที่เกิดขึ้นเมื่อปุ่มถูกกด</li>
+                    <li><code>:Connect(function() ... end)</code>: ใช้เพื่อเชื่อมต่อ Event กับฟังก์ชันที่จะทำงานเมื่อเกิดเหตุการณ์นั้นๆ</li>
+                </ul>
+            `
+        }
+    };
+
+    const references = {
+        'all_commands': {
+            title: "คลังคำสั่งพื้นฐาน",
+            content: `
+                <ul class="list-disc list-inside space-y-2">
+                    <li><code>print()</code>: แสดงข้อความใน Output</li>
+                    <li><code>local variable = value</code>: สร้างตัวแปร</li>
+                    <li><code>if condition then ... end</code>: คำสั่งเงื่อนไข</li>
+                    <li><code>for i = 1, 10 do ... end</code>: ลูปสำหรับทำซ้ำ</li>
+                    <li><code>function name() ... end</code>: สร้างฟังก์ชัน</li>
+                    <li><code>Instance.new("Object")</code>: สร้างวัตถุใหม่ในเกม</li>
+                    <li><code>game.Workspace</code>: อ้างอิงถึงพื้นที่เกม</li>
+                    <li><code>script.Parent</code>: อ้างอิงถึงวัตถุแม่ของสคริปต์</li>
+                </ul>
+            `
+        },
+        'properties': {
+            title: "Properties ที่สำคัญ",
+            content: `
+                <ul class="list-disc list-inside space-y-2">
+                    <li><code>Part.BrickColor</code>: สีของชิ้นส่วน</li>
+                    <li><code>Part.Transparency</code>: ความโปร่งใส (0 = ทึบ, 1 = โปร่งใส)</li>
+                    <li><code>Part.Position</code>: ตำแหน่งของชิ้นส่วน</li>
+                    <li><code>BasePart.Size</code>: ขนาดของชิ้นส่วน</li>
+                    <li><code>TextLabel.Text</code>: ข้อความที่แสดงใน TextLabel</li>
+                    <li><code>TextButton.Text</code>: ข้อความที่แสดงบนปุ่ม</li>
+                    <li><code>Frame.BackgroundColor3</code>: สีพื้นหลังของ Frame</li>
+                    <li><code>BasePart.Anchored</code>: ล็อกชิ้นส่วนไม่ให้เคลื่อนที่</li>
+                </ul>
+            `
+        }
+    };
+
+    function loadTutorial(key) {
+        const tutorial = tutorials[key];
+        const content = document.getElementById('codeEditor');
+        const output = document.getElementById('outputPanel');
+        content.value = `-- ${tutorial.title}\n\n` + tutorial.code;
+        output.innerHTML = `<p class="text-slate-400">การอธิบาย:</p><div class="text-xs">${tutorial.explanation}</div>`;
+        toggleSidebar(false);
+    }
+
+    function loadReference(key) {
+        const ref = references[key];
+        const content = document.getElementById('codeEditor');
+        const output = document.getElementById('outputPanel');
+        content.value = '';
+        output.innerHTML = `<p class="text-slate-400">คลังคำสั่ง:</p><div class="text-xs space-y-2">${ref.content}</div>`;
+        toggleSidebar(false);
+    }
+
+    // Function to run the code (simulated)
+    runButton.addEventListener('click', () => {
+        const code = codeEditor.value;
+        outputPanel.innerHTML = `<p class="text-slate-400">เอาต์พุต:</p>`;
+        // Simulate code execution by printing a message
+        const lines = code.split('\n');
+        lines.forEach(line => {
+            if (line.includes('print(')) {
+                const match = line.match(/print\((.*)\)/);
+                if (match && match[1]) {
+                    let text = match[1].replace(/"/g, '').replace(/'/g, '');
+                    // Basic variable replacement simulation
+                    const varRegex = /local\s+(\w+)\s*=\s*['"]?([^'"]+)['"]?/;
+                    const varMatch = code.match(varRegex);
+                    if (varMatch && code.includes(varMatch[1])) {
+                        text = text.replace(varMatch[1], varMatch[2]);
+                    }
+                    outputPanel.innerHTML += `<p class="text-green-400">> ${text}</p>`;
+                }
+            }
+        });
+        if (outputPanel.children.length === 1) {
+            outputPanel.innerHTML += `<p class="text-red-400">ไม่มีคำสั่ง print() ที่ถูกต้องในโค้ด</p>`;
+        }
+    });
+
+    // Autocomplete Logic
+    const suggestions = [
+        "print()", "local", "function", "if", "then", "end", "for", "while", "do",
+        "game.", "workspace.", "script.", "Instance.new()", "part.", "player.",
+        "Character.", "Humanoid.", "Touched", ":Connect()", "TextButton", "TextLabel",
+        "ScreenGui", "Frame", "localscript", "wait()", "break", "return", "true", "false",
+        "nil", "and", "or", "not"
+    ];
+
+    let activeSuggestionIndex = -1;
+
+    codeEditor.addEventListener('input', (e) => {
+        const cursorPosition = codeEditor.selectionStart;
+        const textBeforeCursor = codeEditor.value.substring(0, cursorPosition);
+        const lastWordMatch = textBeforeCursor.match(/[\w\.]*$/);
+        const lastWord = lastWordMatch ? lastWordMatch[0] : '';
+        
+        if (lastWord.length > 0) {
+            const filteredSuggestions = suggestions.filter(s => s.toLowerCase().startsWith(lastWord.toLowerCase()));
+            if (filteredSuggestions.length > 0) {
+                displaySuggestions(filteredSuggestions, cursorPosition);
+            } else {
+                suggestionBox.classList.add('hidden');
+            }
+        } else {
+            suggestionBox.classList.add('hidden');
+        }
+    });
+
+    codeEditor.addEventListener('keydown', (e) => {
+        if (!suggestionBox.classList.contains('hidden')) {
+            const items = suggestionBox.querySelectorAll('.suggestion-item');
+            if (e.key === "ArrowDown") {
+                e.preventDefault();
+                activeSuggestionIndex = (activeSuggestionIndex + 1) % items.length;
+                updateActiveSuggestion(items);
+            } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                activeSuggestionIndex = (activeSuggestionIndex - 1 + items.length) % items.length;
+                updateActiveSuggestion(items);
+            } else if (e.key === "Enter" || e.key === "Tab") {
+                if (activeSuggestionIndex !== -1) {
+                    e.preventDefault();
+                    const selectedText = items[activeSuggestionIndex].dataset.value;
+                    insertSuggestion(selectedText);
+                } else if (e.key === "Tab") {
+                    e.preventDefault();
+                    document.execCommand('insertText', false, '    ');
+                }
+            } else if (e.key === "Escape") {
+                suggestionBox.classList.add('hidden');
+            }
+        } else if (e.key === "Tab") {
+            e.preventDefault();
+            document.execCommand('insertText', false, '    ');
+        }
+    });
+
+    function displaySuggestions(filteredSuggestions, cursorPosition) {
+        suggestionBox.innerHTML = '';
+        activeSuggestionIndex = -1;
+        filteredSuggestions.forEach((s, index) => {
+            const div = document.createElement('div');
+            div.classList.add('suggestion-item');
+            div.dataset.value = s;
+            div.textContent = s;
+            div.addEventListener('click', () => insertSuggestion(s));
+            suggestionBox.appendChild(div);
+        });
+
+        const rect = codeEditor.getBoundingClientRect();
+        const cursorLine = codeEditor.value.substring(0, cursorPosition).split('\n').length - 1;
+        const charCountInLine = cursorPosition - codeEditor.value.lastIndexOf('\n', cursorPosition - 1) - 1;
+        
+        const lineHeight = parseInt(window.getComputedStyle(codeEditor).lineHeight);
+        const charWidth = parseInt(window.getComputedStyle(codeEditor).fontSize) * 0.6; // Approximation
+
+        suggestionBox.style.top = `${rect.top + (cursorLine + 1) * lineHeight + window.scrollY}px`;
+        suggestionBox.style.left = `${rect.left + charCountInLine * charWidth}px`;
+        suggestionBox.classList.remove('hidden');
+    }
+
+    function insertSuggestion(text) {
+        const cursorPosition = codeEditor.selectionStart;
+        const textBeforeCursor = codeEditor.value.substring(0, cursorPosition);
+        const lastWordMatch = textBeforeCursor.match(/[\w\.]*$/);
+        const lastWord = lastWordMatch ? lastWordMatch[0] : '';
+        const newText = codeEditor.value.substring(0, cursorPosition - lastWord.length) + text + codeEditor.value.substring(cursorPosition);
+        codeEditor.value = newText;
+        codeEditor.selectionStart = cursorPosition - lastWord.length + text.length;
+        codeEditor.selectionEnd = cursorPosition - lastWord.length + text.length;
+        suggestionBox.classList.add('hidden');
+        codeEditor.focus();
+    }
+
+    function updateActiveSuggestion(items) {
+        items.forEach((item, index) => {
+            item.classList.remove('active-suggestion');
+            if (index === activeSuggestionIndex) {
+                item.classList.add('active-suggestion');
+            }
+        });
+    }
+
+    function toggleCollapse(id) {
+        const element = document.getElementById(id);
+        const header = element.previousElementSibling;
+        header.classList.toggle('expanded');
+        element.classList.toggle('expanded');
+    }
+
+    function toggleSidebar(force) {
+        const isHidden = sidebar.classList.contains('hidden');
+        if (typeof force !== 'undefined') {
+            if (force) {
+                sidebar.classList.add('hidden');
+            } else {
+                sidebar.classList.remove('hidden');
+            }
+        } else {
+            sidebar.classList.toggle('hidden');
+        }
+    }
+
+    sidebarToggle.addEventListener('click', () => {
+        toggleSidebar();
+    });
+
+</script>
+
+</body>
+</html>
